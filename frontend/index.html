@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VRP Solver</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ═══════════════════════════ HEADER ═══════════════════════════ -->
+  <header class="header">
+    <div class="header-left">
+      <div class="logo">
+        <span class="logo-icon">⬡</span>
+        <span class="logo-text">VRP<span class="logo-accent">SOLVER</span></span>
+      </div>
+      <div class="variant-badge" id="variantBadge">READY</div>
+    </div>
+    <div class="header-center">
+      <div class="stat-pill"><span class="stat-num" id="nodeCount">0</span> nodes</div>
+      <div class="stat-pill"><span class="stat-num" id="fleetCount">1</span> trucks</div>
+      <div class="stat-pill"><span class="stat-num" id="totalDemandDisplay">0</span> kg total</div>
+      <div class="stat-pill" id="statCost"><span class="stat-num" id="costDisplay">—</span></div>
+    </div>
+    <div class="header-right">
+      <button class="btn btn-ghost" id="btnClear">CLEAR</button>
+      <button class="btn btn-ghost" id="btnRandom">RANDOM</button>
+      <button class="btn btn-solve" id="btnSolve">
+        <span class="btn-solve-text">SOLVE</span>
+        <span class="btn-solve-spinner" id="solveSpinner"></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════ MAIN LAYOUT ═══════════════════════ -->
+  <main class="layout">
+
+    <!-- LEFT PANEL -->
+    <aside class="panel panel-left">
+
+      <!-- Mode selector -->
+      <section class="panel-section">
+        <div class="section-label">CANVAS MODE</div>
+        <div class="mode-grid">
+          <button class="mode-btn active" data-mode="add" title="Click canvas to add nodes">
+            <span class="mode-icon">＋</span><span>ADD NODE</span>
+          </button>
+          <button class="mode-btn" data-mode="depot" title="Click a node to set as depot">
+            <span class="mode-icon">◎</span><span>SET DEPOT</span>
+          </button>
+          <button class="mode-btn" data-mode="edit" title="Click a node to edit properties">
+            <span class="mode-icon">✎</span><span>EDIT NODE</span>
+          </button>
+          <button class="mode-btn" data-mode="delete" title="Click a node to delete it">
+            <span class="mode-icon">✕</span><span>DELETE</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Fleet -->
+      <section class="panel-section">
+        <div class="section-label">
+          FLEET
+          <button class="btn btn-ghost btn-sm" id="btnAddTruck" title="Add truck (max 10)">+ ADD TRUCK</button>
+        </div>
+        <div id="fleetList" class="fleet-list"></div>
+      </section>
+
+      <!-- Objective -->
+      <section class="panel-section">
+        <div class="section-label">OBJECTIVE</div>
+        <div class="objective-group">
+          <label class="objective-option">
+            <input type="radio" name="objective" value="distance" checked />
+            <span class="objective-card">
+              <span class="objective-icon">⟷</span>
+              <span class="objective-body">
+                <span class="objective-title">Min Distance</span>
+                <span class="objective-desc">Shortest total route km</span>
+              </span>
+            </span>
+          </label>
+          <label class="objective-option">
+            <input type="radio" name="objective" value="fuel" />
+            <span class="objective-card">
+              <span class="objective-icon">⛽</span>
+              <span class="objective-body">
+                <span class="objective-title">Min Fuel</span>
+                <span class="objective-desc">Least litres consumed</span>
+              </span>
+            </span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Working Hours -->
+      <section class="panel-section">
+        <div class="section-label">
+          WORKING HOURS
+          <label class="toggle small">
+            <input type="checkbox" id="enableWorkHours" />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+        <div id="workHoursInputs" style="display:none">
+          <div class="input-row">
+            <label class="input-label">Day start</label>
+            <input class="input-field" type="time" id="dayStart" value="08:00" />
+          </div>
+          <div class="input-row">
+            <label class="input-label">Day end</label>
+            <input class="input-field" type="time" id="dayEnd" value="20:00" />
+          </div>
+          <div class="input-row">
+            <label class="input-label">Max journey (min)</label>
+            <input class="input-field" type="number" id="maxRouteTime" placeholder="∞" min="1" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Speed Profile -->
+      <section class="panel-section">
+        <div class="section-label">
+          SPEED PROFILE
+          <label class="toggle small">
+            <input type="checkbox" id="enableSpeedProfile" />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+        <div id="speedProfileArea" style="display:none">
+          <div id="speedSegmentList" class="speed-segment-list"></div>
+          <button class="btn btn-ghost btn-sm" id="addSpeedSegment">+ ADD SEGMENT</button>
+        </div>
+        <div class="input-row" style="margin-top:8px">
+          <label class="input-label">Default speed (km/h)</label>
+          <input class="input-field" type="number" id="defaultSpeed" value="60" min="1" />
+        </div>
+        <div class="input-row">
+          <label class="input-label">Distance scale</label>
+          <input class="input-field" type="number" id="distanceScale" value="0.1" step="0.01" min="0.001" />
+        </div>
+      </section>
+
+      <!-- Solver settings -->
+      <section class="panel-section">
+        <div class="section-label">SOLVER</div>
+        <div class="input-row">
+          <label class="input-label">Algorithm</label>
+          <select class="input-field" id="algorithmSelect">
+            <option value="alns">ALNS (best quality)</option>
+            <option value="sweep">Sweep (fast)</option>
+          </select>
+        </div>
+        <div class="input-row">
+          <label class="input-label">Max iterations</label>
+          <input class="input-field" type="number" id="maxIterations" value="600" min="50" max="5000" />
+        </div>
+        <div class="input-row">
+          <label class="input-label">Time limit (s)</label>
+          <input class="input-field" type="number" id="timeLimit" value="12" min="1" max="60" />
+        </div>
+      </section>
+
+    </aside>
+
+    <!-- CANVAS -->
+    <section class="canvas-wrapper">
+      <canvas id="vrpCanvas"></canvas>
+      <div class="canvas-hint" id="canvasHint">Click to place nodes · First node becomes depot</div>
+    </section>
+
+    <!-- RIGHT PANEL -->
+    <aside class="panel panel-right">
+
+      <div class="tabs">
+        <button class="tab active" data-tab="routes">ROUTES</button>
+        <button class="tab" data-tab="schedule">SCHEDULE</button>
+        <button class="tab" data-tab="nodes">NODES</button>
+      </div>
+
+      <!-- Routes tab -->
+      <div class="tab-content active" id="tab-routes">
+        <div id="routesEmpty" class="empty-state">
+          <div class="empty-icon">◈</div>
+          <div class="empty-text">Solve to see routes</div>
+        </div>
+        <div id="routesList" style="display:none"></div>
+      </div>
+
+      <!-- Schedule tab -->
+      <div class="tab-content" id="tab-schedule">
+        <div id="scheduleEmpty" class="empty-state">
+          <div class="empty-icon">◈</div>
+          <div class="empty-text">Enable time windows<br>to see schedule</div>
+        </div>
+        <div id="scheduleList" style="display:none"></div>
+      </div>
+
+      <!-- Nodes tab -->
+      <div class="tab-content" id="tab-nodes">
+        <div id="nodesEmpty" class="empty-state">
+          <div class="empty-icon">◈</div>
+          <div class="empty-text">No nodes placed yet</div>
+        </div>
+        <div id="nodesList" style="display:none"></div>
+      </div>
+
+    </aside>
+  </main>
+
+  <!-- ═══════════════════════════ NODE EDIT MODAL ═══════════════════ -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal" id="nodeModal">
+      <div class="modal-header">
+        <span class="modal-title" id="modalTitle">EDIT NODE</span>
+        <button class="modal-close" id="modalClose">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="input-row">
+          <label class="input-label">Label</label>
+          <input class="input-field" type="text" id="editLabel" />
+        </div>
+        <div class="input-row" id="demandRow">
+          <label class="input-label">Demand (kg)</label>
+          <input class="input-field" type="number" id="editDemand" min="0" value="0" />
+        </div>
+        <div class="input-row">
+          <label class="input-label">Service time (min)</label>
+          <input class="input-field" type="number" id="editServiceTime" min="0" value="0" />
+        </div>
+        <div class="modal-divider">TIME WINDOW</div>
+        <div class="input-row">
+          <label class="input-label">Earliest</label>
+          <input class="input-field" type="time" id="editEarliest" value="08:00" />
+        </div>
+        <div class="input-row">
+          <label class="input-label">Latest / Deadline</label>
+          <input class="input-field" type="time" id="editLatest" value="20:00" />
+        </div>
+        <div class="input-row">
+          <label class="input-label">Has time window</label>
+          <label class="toggle">
+            <input type="checkbox" id="editHasTW" />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="modalCancel">CANCEL</button>
+        <button class="btn btn-solve" id="modalSave">SAVE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════ TOAST ══════════════════════════════ -->
+  <div class="toast" id="toast"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
